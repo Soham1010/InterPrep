@@ -1,66 +1,84 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+'use client';
+
+import { useState, useMemo, useEffect } from 'react';
+import { questions as allQuestions, Question } from '@/data/questions';
+import { getCustomQuestions } from '@/lib/storage';
+import QuestionCard from '@/components/QuestionCard';
+import CategoryTabs from '@/components/CategoryTabs';
+import WebcamRecorder from '@/components/WebcamRecorder';
+import InterviewerAvatar from '@/components/InterviewerAvatar';
+import styles from './page.module.css';
+
+type Category = 'behavioral' | 'technical' | 'situational';
 
 export default function Home() {
+  const [activeCategory, setActiveCategory] = useState<Category>('behavioral');
+  const [selectedQuestion, setSelectedQuestion] = useState<Question | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const [customQuestions, setCustomQuestions] = useState<Question[]>([]);
+
+  useEffect(() => {
+    setCustomQuestions(getCustomQuestions());
+  }, []);
+
+  const questionsByCategory = useMemo(() => {
+    const filtered = allQuestions.filter(q => q.category === activeCategory);
+    const customFiltered = customQuestions.filter(q => q.category === activeCategory);
+    return [...filtered, ...customFiltered];
+  }, [activeCategory, customQuestions]);
+
+  const counts = useMemo(() => ({
+    behavioral: allQuestions.filter(q => q.category === 'behavioral').length + customQuestions.filter(q => q.category === 'behavioral').length,
+    technical: allQuestions.filter(q => q.category === 'technical').length + customQuestions.filter(q => q.category === 'technical').length,
+    situational: allQuestions.filter(q => q.category === 'situational').length + customQuestions.filter(q => q.category === 'situational').length,
+  }), [customQuestions]);
+
+  const handleUploadComplete = () => {
+    setRefreshKey(k => k + 1);
+  };
+
   return (
     <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>To get started, edit the page.tsx file.</h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+      <div className={styles.container}>
+        <div className={styles.leftPanel}>
+          <CategoryTabs
+            activeCategory={activeCategory}
+            onChange={setActiveCategory}
+            counts={counts}
+          />
+          <div className={styles.questionList}>
+            {questionsByCategory.map((question, index) => (
+              <QuestionCard
+                key={question.id}
+                question={question}
+                number={index + 1}
+                isActive={selectedQuestion?.id === question.id}
+                onClick={() => setSelectedQuestion(question)}
+              />
+            ))}
+          </div>
         </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        <div className={styles.rightPanel}>
+          {selectedQuestion ? (
+            <div className={styles.recordingArea}>
+              <InterviewerAvatar questionText={selectedQuestion.text} key={selectedQuestion.id} />
+              <WebcamRecorder
+                key={refreshKey}
+                questionId={selectedQuestion.id}
+                questionText={selectedQuestion.text}
+                onUploadComplete={handleUploadComplete}
+              />
+            </div>
+          ) : (
+            <div className={styles.placeholder}>
+              <h2>Select a question to practice</h2>
+              <p>Choose a question from the list to start recording your response</p>
+            </div>
+          )}
         </div>
-      </main>
+      </div>
     </div>
   );
 }
